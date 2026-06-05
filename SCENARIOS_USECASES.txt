@@ -1,0 +1,525 @@
+SCENARIO & USE CASES GUIDE
+===========================
+
+## Table of Contents
+1. Basic Scenarios
+2. Advanced Scenarios
+3. Schedule & Automation
+4. Troubleshooting Scenarios
+5. Custom Configurations
+
+---
+
+## SCENARIO 1: First Time Setup
+
+### Situation:
+- Fresh installation
+- Need to check D:\Backup
+- Never used script before
+
+### Step-by-Step:
+
+1. Install 7-Zip
+   - Download from https://www.7-zip.org/download.html
+   - Install with default settings
+   - Restart computer
+
+2. Copy script files to a working folder
+   - Desktop or Documents
+
+3. Run setup_wizard.bat
+   - Follow prompts
+   - Verify 7z.exe is found
+   - Select backup path
+   - Test ZIP detection
+
+4. Run check_zip_integrity_testmode.bat
+   - Review report without deleting
+   - Check zip_test_report.log
+   - Verify results are expected
+
+5. If test OK, run check_zip_integrity.bat
+   - Monitor console output
+   - Check corrupt_zip.log after complete
+   - Verify all actions are correct
+
+### Expected Output:
+```
+[2026-06-05 10:00:00]
+Checking : D:\Backup\file1.zip
+Status   : VALID
+
+Checking : D:\Backup\file2.zip
+Status   : CORRUPT
+Error    : CRC Error
+Action   : DELETED
+
+SUMMARY
+Total ZIP: 100
+Valid: 95
+Corrupt: 5
+Deleted: 5
+```
+
+---
+
+## SCENARIO 2: One-Time Large Backup Check
+
+### Situation:
+- Check 5TB backup folder
+- Never done this before
+- Want extra safety
+
+### Configuration:
+
+File: check_zip_integrity.bat
+```batch
+set "BACKUP_PATH=D:\LargeBackup"
+```
+
+Execution:
+```batch
+REM Step 1: Dry run first
+check_zip_integrity_testmode.bat "D:\LargeBackup"
+
+REM Review report:
+type "D:\LargeBackup\zip_test_report.log"
+
+REM Step 2: If OK, run main script
+check_zip_integrity.bat
+```
+
+### Performance Optimization:
+```batch
+REM For very large backups (>1TB):
+REM Run during night hours
+REM Close unnecessary applications
+REM Check disk space is sufficient
+REM Monitor system resources during run
+```
+
+### Expected Timeframe:
+- 1-5GB: 5-30 minutes
+- 5-50GB: 30 minutes - 2 hours
+- 50GB+: 2+ hours (depends on file count)
+
+---
+
+## SCENARIO 3: Recurring Daily Backup Check
+
+### Situation:
+- Daily backup process
+- Need automatic validation
+- Schedule during night
+
+### Setup Task Scheduler:
+
+```batch
+REM Step 1: Create batch wrapper
+REM File: daily_zip_check.bat
+
+@echo off
+setlocal
+set "BACKUP_PATH=D:\Backup"
+set "TIMESTAMP=%DATE:~10,4%-%DATE:~4,2%-%DATE:~7,2%_%TIME:~0,2%-%TIME:~3,2%-%TIME:~6,2%"
+set "LOG_FOLDER=%BACKUP_PATH%\logs"
+
+if not exist "%LOG_FOLDER%" mkdir "%LOG_FOLDER%"
+
+REM Run check dan log ke file terpisah
+call check_zip_integrity.bat >>"%LOG_FOLDER%\check_%TIMESTAMP%.log" 2>&1
+
+endlocal
+exit /b 0
+```
+
+Task Scheduler Configuration:
+1. Open Task Scheduler (taskschd.msc)
+2. Create Basic Task
+3. Name: "Daily ZIP Integrity Check"
+4. Trigger: Daily at 2:00 AM
+5. Action:
+   - Program: cmd.exe
+   - Arguments: /c "C:\path\to\daily_zip_check.bat"
+6. Conditions:
+   - Run only if network connected
+   - Don't run if on battery
+7. Settings:
+   - Run with highest privileges
+   - Run even if user not logged in
+
+### Log Retention:
+```batch
+REM Cleanup old logs (keep 30 days)
+forfiles /S /D +30 /M "check_*.log" /C "cmd /c del @path"
+```
+
+---
+
+## SCENARIO 4: Multiple Backup Locations
+
+### Situation:
+- Multiple backup drives/folders
+- Need to check all
+- Generate single report
+
+### Solution File: check_all_backups.bat
+
+```batch
+@echo off
+setlocal enabledelayedexpansion
+
+set "LOG_SUMMARY=C:\BackupReports\summary_%DATE%.log"
+
+echo Checking multiple backup locations...
+echo.
+
+REM Check each location
+call check_zip_integrity.bat "D:\Backup1"
+call check_zip_integrity.bat "E:\Backup2"
+call check_zip_integrity.bat "F:\Backup3"
+call check_zip_integrity.bat "\\NAS\Backup4"
+
+echo.
+echo All checks completed!
+echo Individual reports:
+echo - D:\Backup1\corrupt_zip.log
+echo - E:\Backup2\corrupt_zip.log
+echo - F:\Backup3\corrupt_zip.log
+echo - \\NAS\Backup4\corrupt_zip.log
+
+pause
+```
+
+---
+
+## SCENARIO 5: Network Drive Backup Check
+
+### Situation:
+- Backup on NAS or network share
+- Slow connection
+- Need to verify without waiting long
+
+### Configuration:
+
+```batch
+@echo off
+setlocal
+
+REM Map network drive if needed
+net use Z: "\\NAS-SERVER\backups" /persistent:yes
+
+REM Run check on network path
+check_zip_integrity.bat "Z:\"
+
+REM Or direct UNC path:
+REM check_zip_integrity.bat "\\NAS-SERVER\backups"
+
+endlocal
+```
+
+### Performance Considerations:
+```
+Network latency: 50-100ms normal
+Network transfer: Check bandwidth available
+Result: Script will be slower than local drive
+Expected time: 2-3x slower than local
+
+Recommendation:
+- Run during low-traffic hours
+- Monitor network usage
+- Consider local sync first, then check
+```
+
+---
+
+## SCENARIO 6: Exclude Certain Files
+
+### Situation:
+- Don't want to check specific ZIP files
+- Already verified certain files
+- Want to focus on recent backups
+
+### Modification:
+
+Edit script and add skip logic:
+
+```batch
+REM Add this after scanning each file:
+if "!ZIP_NAME!"=="old_backup_2024.zip" goto :SKIP_FILE
+if "!ZIP_NAME!"=="verified_archive.zip" goto :SKIP_FILE
+
+REM ... rest of validation code ...
+
+:SKIP_FILE
+echo [SKIP] Skipped: !ZIP_NAME!
+goto :NEXT_FILE
+```
+
+Or create exclude list:
+
+```batch
+REM File: exclude_list.txt
+old_backup_2024.zip
+verified_archive.zip
+system_snapshot.zip
+
+REM In script:
+findstr /I "!ZIP_NAME!" exclude_list.txt >nul 2>&1
+if !errorlevel! equ 0 (
+    echo [SKIP] !ZIP_NAME!
+    goto :NEXT_FILE
+)
+```
+
+---
+
+## SCENARIO 7: Report Only (No Delete)
+
+### Situation:
+- Audit only, no deletion
+- Review before any action
+- Management approval needed
+
+### Use Test Mode:
+
+```batch
+REM Always use test mode first
+check_zip_integrity_testmode.bat "D:\Backup"
+
+REM Review: type D:\Backup\zip_test_report.log
+
+REM Get approval...
+
+REM Then run production version
+check_zip_integrity.bat
+```
+
+### Generate Report Only Script:
+
+```batch
+@echo off
+REM Create comprehensive report without deletion
+
+set "BACKUP_PATH=%~1"
+set "REPORT_FILE=%BACKUP_PATH%\audit_report_%DATE%.txt"
+
+(
+    echo AUDIT REPORT - ZIP Integrity Check
+    echo Generated: %DATE% %TIME%
+    echo Target: %BACKUP_PATH%
+    echo.
+    echo Files found:
+) > "%REPORT_FILE%"
+
+for /r "%BACKUP_PATH%" %%F in (*.zip) do (
+    echo - %%~nxF >> "%REPORT_FILE%"
+)
+
+echo.
+echo Report generated: %REPORT_FILE%
+type "%REPORT_FILE%"
+```
+
+---
+
+## SCENARIO 8: Email Notification on Errors
+
+### Situation:
+- Unattended operation
+- Need notifications
+- Alert on corruption found
+
+### Integration with PowerShell:
+
+```powershell
+# File: send_zip_report.ps1
+
+param(
+    [string]$BackupPath = "D:\Backup",
+    [string]$EmailTo = "admin@example.com"
+)
+
+# Run ZIP check
+& "check_zip_integrity.bat" $BackupPath
+
+# Read report
+$logFile = "$BackupPath\corrupt_zip.log"
+if (Test-Path $logFile) {
+    $content = Get-Content $logFile -Raw
+    
+    # Send email if corrupted files found
+    if ($content -match "CORRUPT") {
+        $emailParams = @{
+            To = $EmailTo
+            From = "backup-monitor@example.com"
+            Subject = "ZIP Check: Corrupt files detected on $(Get-Date -Format 'yyyy-MM-dd')"
+            Body = $content
+            SmtpServer = "smtp.gmail.com"
+            Port = 587
+            UseSsl = $true
+            Credential = (New-Object System.Management.Automation.PSCredential("your-email@gmail.com", (ConvertTo-SecureString "your-app-password" -AsPlainText -Force)))
+        }
+        Send-MailMessage @emailParams
+    }
+}
+```
+
+Run from batch:
+```batch
+powershell.exe -ExecutionPolicy Bypass -File "send_zip_report.ps1" -BackupPath "D:\Backup" -EmailTo "admin@example.com"
+```
+
+---
+
+## SCENARIO 9: Generate Statistics
+
+### Situation:
+- Track backup health over time
+- Historical data
+- Trend analysis
+
+### Logging System:
+
+```batch
+REM File: stats_generator.bat
+@echo off
+setlocal enabledelayedexpansion
+
+set "STATS_FILE=C:\BackupStats\zip_stats_%DATE%.csv"
+set "BACKUP_PATH=D:\Backup"
+
+REM Header
+(
+    echo Date,Time,Total_ZIP,Valid_ZIP,Corrupt_ZIP,Deleted_ZIP,Success_Rate
+) > "%STATS_FILE%"
+
+REM Run check
+call check_zip_integrity.bat "%BACKUP_PATH%"
+
+REM Extract stats from log and append
+REM (implementation depends on log format)
+```
+
+### Analysis in Excel:
+```
+Create pivot tables to show:
+- Daily trend of corruptions
+- Success rate over time
+- Total files checked per day
+- Deletion rate per day
+```
+
+---
+
+## SCENARIO 10: Disaster Recovery Test
+
+### Situation:
+- Test backup integrity after disaster
+- Verify recovery possibility
+- Full validation needed
+
+### Procedure:
+
+```batch
+REM Step 1: List all ZIP files
+dir /s /b D:\Backup\*.zip > D:\backup_inventory.txt
+
+REM Step 2: Full validation without delete
+check_zip_integrity_testmode.bat "D:\Backup"
+
+REM Step 3: Review report
+type D:\Backup\zip_test_report.log > D:\recovery_test_report.txt
+
+REM Step 4: Test extract sample files
+7z x "D:\Backup\sample1.zip" -o"D:\temp_extract" -tzip
+
+REM Step 5: Generate final report
+(
+    echo Recovery Test Report
+    echo Date: %DATE% %TIME%
+    echo.
+    echo Test Result: [PASS/FAIL]
+    echo Total files tested: [NUMBER]
+    echo Corruption found: [NUMBER]
+    echo Recoverable: [YES/NO]
+) > D:\recovery_test_final.txt
+```
+
+---
+
+## SCENARIO 11: Troubleshooting Guide
+
+### Problem: Script stops without completing
+
+**Causes & Solutions:**
+1. Out of disk space
+   - Clean temp files: `cleanmgr`
+   - Move files to other drive
+   
+2. File access denied
+   - Run as Administrator
+   - Close antivirus temporarily
+   - Move file to different location
+   
+3. Network drive disconnected
+   - Reconnect drive
+   - Use persistent mapping: `net use Z: "\\server\share" /persistent:yes`
+
+### Problem: All files marked as corrupt
+
+**Causes & Solutions:**
+1. Wrong 7z version
+   - Update to latest: https://www.7-zip.org/
+   
+2. Wrong ZIP format detection
+   - Verify files are truly ZIP: `file.exe -i keep test.zip`
+   
+3. Script logic error
+   - Check log file for actual 7z output
+   - Compare with manual test: `7z t "file.zip"`
+
+---
+
+## SCENARIO 12: Custom Email Report
+
+### File: create_email_report.bat
+
+```batch
+@echo off
+setlocal
+
+set "BACKUP_PATH=D:\Backup"
+set "EMAIL_REPORT=%BACKUP_PATH%\email_report.txt"
+
+echo Creating email report...
+
+(
+    echo Subject: Backup ZIP Integrity Report - %DATE% %TIME%
+    echo.
+    echo Dear Administrator,
+    echo.
+    echo ZIP Integrity Check completed. See details below:
+    echo.
+    echo ========================================
+    echo REPORT
+    echo ========================================
+    echo.
+    type "%BACKUP_PATH%\corrupt_zip.log"
+    echo.
+    echo ========================================
+    echo Regards,
+    echo Automated Backup Monitor
+) > "%EMAIL_REPORT%"
+
+echo Report created: %EMAIL_REPORT%
+echo.
+echo Copy content to email and send to relevant parties
+echo.
+pause
+```
+
+---
+
+**Last Updated:** 2026-06-05
+**Version:** 2.0

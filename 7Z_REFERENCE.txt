@@ -1,0 +1,403 @@
+7-ZIP COMMAND REFERENCE & TROUBLESHOOTING
+==========================================
+
+## 7z Commands yang Digunakan dalam Script
+
+### 1. Test Archive Integrity (MAIN COMMAND)
+```
+7z t filename.zip
+```
+Fungsi: Validasi integritas file ZIP tanpa extract
+Return codes:
+- 0 = Success (no errors)
+- 1 = Non-fatal error
+- 2 = Fatal error (corrupt file)
+
+### 2. List Archive Contents
+```
+7z l filename.zip
+```
+Fungsi: List isi file ZIP
+Gunakan untuk verifikasi sebelum delete
+
+### 3. Extract Archive
+```
+7z x filename.zip -o"output_folder"
+```
+Fungsi: Extract file ZIP
+Gunakan untuk recovery atau verify
+
+### 4. Test dengan Verbose Output
+```
+7z t -v filename.zip
+```
+Fungsi: Detailed test output
+Gunakan untuk debugging
+
+---
+
+## Manual Testing Commands
+
+### Test single ZIP file:
+```batch
+7z t "D:\Backup\myfile.zip"
+```
+
+### Batch test multiple files:
+```batch
+for /r "D:\Backup" %%F in (*.zip) do (
+    echo Testing: %%F
+    7z t "%%F"
+    if errorlevel 2 (
+        echo CORRUPT: %%~nxF
+    )
+)
+```
+
+### Find all ZIP files:
+```batch
+dir /s /b D:\Backup\*.zip
+```
+
+### Count ZIP files:
+```batch
+dir /s /b D:\Backup\*.zip | find /c ".zip"
+```
+
+---
+
+## Error Detection Patterns
+
+### Pattern 1: CRC Error
+```
+7z output: "CRC error"
+Cause: Data integrity issue
+Solution: File is corrupt, delete it
+```
+
+### Pattern 2: Unexpected End of Archive
+```
+7z output: "Unexpected end of archive"
+Cause: Incomplete download or corruption
+Solution: File is corrupt, delete it
+```
+
+### Pattern 3: Cannot Open Archive
+```
+7z output: "Cannot open as archive"
+Cause: Invalid ZIP format
+Solution: File is corrupt or wrong format
+```
+
+### Pattern 4: Empty Archive
+```
+File size: 0 bytes
+Cause: File not downloaded or deleted
+Solution: Delete the empty file
+```
+
+### Pattern 5: Archive Error
+```
+7z output: "ERROR"
+Cause: Various compression errors
+Solution: File likely corrupt
+```
+
+---
+
+## 7z.exe Installation Paths
+
+### Windows Default Locations:
+```
+C:\Program Files\7-Zip\7z.exe (64-bit)
+C:\Program Files (x86)\7-Zip\7z.exe (32-bit)
+```
+
+### Portable Version:
+```
+Can place 7z.exe anywhere in PATH
+Or reference full path in script
+```
+
+### System PATH Location:
+```
+C:\Windows\System32\7z.exe (if added to PATH)
+```
+
+---
+
+## Check 7z.exe Availability
+
+### Method 1: Using WHERE command
+```batch
+where 7z.exe
+```
+Output jika tersedia:
+```
+C:\Program Files\7-Zip\7z.exe
+```
+
+### Method 2: Check default paths
+```batch
+if exist "C:\Program Files\7-Zip\7z.exe" (
+    echo Found in Program Files
+)
+if exist "C:\Program Files (x86)\7-Zip\7z.exe" (
+    echo Found in Program Files (x86)
+)
+```
+
+### Method 3: Add to PATH (Admin required)
+```batch
+setx PATH "%PATH%;C:\Program Files\7-Zip"
+```
+Restart terminal after this command
+
+---
+
+## Test Scenarios & Expected Output
+
+### Scenario 1: Valid ZIP File
+```
+Command: 7z t valid.zip
+Output:
+7-Zip 19.00 (x64) : Igor Pavlov : 2019-02-21
+Scanning the drive for archives:
+Testing archive: valid.zip
+--
+Path = valid.zip
+Type = zip
+Physical Size = 1048576
+Files = 100
+
+Everything is Ok
+Exit code: 0
+```
+
+### Scenario 2: Corrupt ZIP (CRC Error)
+```
+Command: 7z t corrupt.zip
+Output:
+7-Zip 19.00 (x64) : Igor Pavlov : 2019-02-21
+Testing archive: corrupt.zip
+--
+Path = corrupt.zip
+Type = zip
+Physical Size = 500000
+Files = 1
+
+ERROR: CRC failed in 'file.txt'
+Exit code: 2
+```
+
+### Scenario 3: Incomplete ZIP
+```
+Command: 7z t incomplete.zip
+Output:
+Testing archive: incomplete.zip
+--
+Path = incomplete.zip
+Type = zip
+Physical Size = 100000
+Files = ?
+
+ERROR: Unexpected end of archive
+Exit code: 2
+```
+
+### Scenario 4: Invalid Format
+```
+Command: 7z t notazip.zip
+Output:
+Testing archive: notazip.zip
+ERROR: Cannot open as archive
+Exit code: 2
+```
+
+---
+
+## Common Issues & Solutions
+
+### Issue 1: 7z.exe not found
+```
+Error: "7z.exe" is not recognized
+Solution:
+1. Install 7-Zip
+2. Add to PATH
+3. Use full path: "C:\Program Files\7-Zip\7z.exe"
+4. Restart terminal
+```
+
+### Issue 2: Access denied to file
+```
+Error: "Access Denied"
+Solution:
+1. Close application using the file
+2. Run script as Administrator
+3. Check file permissions
+4. Move file to writable location
+```
+
+### Issue 3: File locked for deletion
+```
+Error: "File in use" or "Cannot delete"
+Solution:
+1. Close all applications
+2. Reboot computer
+3. Run as Administrator
+4. Use del /F /S command
+```
+
+### Issue 4: False positives (Valid file marked corrupt)
+```
+Problem: Valid file detected as corrupt
+Solution:
+1. Update 7-Zip to latest version
+2. Test manually: 7z t "file.zip"
+3. Try extract: 7z x "file.zip" -tzip
+4. Check Windows event logs for issues
+```
+
+### Issue 5: Very slow scanning
+```
+Problem: Script running very slow
+Solution:
+1. Many files in folder (>10000)?
+2. Large files (>500MB)?
+3. Network drive (slow connection)?
+4. Antivirus scanning files?
+   - Temporarily disable and retry
+   - Or exclude folder from AV scan
+```
+
+---
+
+## Performance Tips
+
+### 1. Optimize Test Speed
+```batch
+REM Disable progress output
+7z t -bb0 filename.zip
+
+REM Test in parallel for multiple files (advanced)
+start /b 7z t file1.zip
+start /b 7z t file2.zip
+start /b 7z t file3.zip
+```
+
+### 2. For Large Backup (>1TB)
+```batch
+REM Run during off-hours
+REM Reduce system load
+REM Check disk space before
+```
+
+### 3. Network Drives
+```batch
+REM Map network drive permanently
+net use Z: "\\server\share" /persistent:yes
+REM Then test: 7z t "Z:\file.zip"
+```
+
+---
+
+## Recovery & Prevention
+
+### If file deleted by mistake:
+```
+Possible recovery methods:
+1. Check Windows Recycle Bin
+2. Use file recovery tool (EaseUS, Recuva)
+3. Check backup copies
+4. Don't unplug drive (prevents overwrite)
+```
+
+### Prevention:
+```batch
+REM Create backup before script run
+REM Use test mode first
+REM Archive log file
+REM Keep 7z version updated
+```
+
+---
+
+## Logging & Debugging
+
+### Enable verbose logging:
+```batch
+REM Modify script to add 7z verbose flag
+7z t -v "file.zip" >> "debug.log" 2>&1
+```
+
+### Check 7z detailed output:
+```batch
+7z l filename.zip > contents.txt
+type contents.txt
+```
+
+### Monitor script execution:
+```batch
+REM Add to script for debugging
+echo [DEBUG] Testing file: !ZIP_FILE!
+REM ... rest of code
+```
+
+---
+
+## 7z Version History
+
+### Latest Stable Versions:
+- 7z v22.x (Current)
+- 7z v21.x (Supported)
+- 7z v19.x (Legacy, still works)
+- 7z v16.x (Older, may have issues)
+
+### Download & Update:
+```
+https://www.7-zip.org/download.html
+Latest recommended: 22.x series
+```
+
+---
+
+## Batch Script Integration
+
+### Standard integration in script:
+```batch
+"!SEVENZIP_PATH!" t "!ZIP_FILE!" >"!TEMP_LOG!" 2>&1
+set "TEST_RESULT=!errorlevel!"
+
+if !TEST_RESULT! equ 0 (
+    echo Archive is valid
+) else (
+    echo Archive has errors
+)
+```
+
+### With error analysis:
+```batch
+for /f "delims=" %%L in ('7z t "!ZIP_FILE!"') do (
+    if "%%L" contain "CRC" (
+        set "ERROR_TYPE=CRC Error"
+    )
+    if "%%L" contain "Unexpected End" (
+        set "ERROR_TYPE=Unexpected End"
+    )
+)
+```
+
+---
+
+## Reference Links
+
+- 7-Zip Official: https://www.7-zip.org/
+- 7z Documentation: https://sevenzip.osdn.jp/
+- Batch Scripting: https://docs.microsoft.com/en-us/windows-server/administration/windows-commands/windows-commands-ref
+- Windows Task Scheduler: https://learn.microsoft.com/en-us/windows/win32/taskschd/task-scheduler-start-page
+
+---
+
+**Last Updated:** 2026-06-05
+**7z Version Reference:** 19.x - 22.x
+**Batch Script Version:** 2.0
